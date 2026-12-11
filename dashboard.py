@@ -983,6 +983,26 @@ def register(app, G):
         r.headers["Access-Control-Allow-Origin"] = "*"
         return r
 
+    @app.route("/d/<tok>/m1x")
+    def _dash_m1x(tok):
+        """★研究用（2026-12-12）：唯讀匯出台指 1 分K（mmtx._bars＋逐分補量 _vfix），給離線驗「測穿方塊是否用 1 分K 內部買賣力道」。
+        since＝YYYYmmddHHMM（只收 12 位數字，其他忽略）；不改任何狀態。"""
+        if not _token_ok(tok):
+            return "", 404
+        try:
+            m = G.get("mmtx")
+            since = request.args.get("since") or ""
+            since = since if (len(since) == 12 and since.isdigit()) else ""
+            bars = dict(getattr(m, "_bars", {}) or {}) if m else {}
+            vfix = dict(getattr(m, "_vfix", {}) or {}) if m else {}
+            rows = [[k] + list(v[:4]) + [float(v[4]) + float(vfix.get(k, 0.0))] for k, v in sorted(bars.items()) if k >= since]
+            r = jsonify({"ver": VER, "n": len(rows), "rows": rows})
+        except Exception as e:
+            r = jsonify({"ver": VER, "err": f"{type(e).__name__}: {e}"[:200]})
+        r.headers["X-Robots-Tag"] = "noindex, nofollow"
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
     @app.route("/d/<tok>/rtlag")
     def _dash_rtlag(tok):
         """★NQ 即時候選的延遲（2026-11-27 用戶：「nq沒有更即時的嗎」）：從 Railway 出口打每個候選、讀它自己標的最新成交／報價時間，
